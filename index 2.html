@@ -7047,7 +7047,7 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
   }
 
   function installGuestBar() {
-    makeRoot().innerHTML = '<div class="athar-cloud-account athar-guest-bar"><span class="athar-cloud-account-label"><span class="athar-cloud-account-dot athar-guest-dot"></span> وضع الزائرة — بطاقاتكِ محفوظة على هذا الجهاز</span><a class="athar-guest-link" href="./">إنشاء حساب لحفظها سحابيًا</a><button type="button" class="athar-cloud-logout" data-guest-print="visit">طباعة الزيارة</button><button type="button" class="athar-cloud-logout" data-guest-print="community">طباعة المجتمع</button></div>';
+    makeRoot().innerHTML = '<div class="athar-cloud-account athar-guest-bar"><span class="athar-cloud-account-label"><span class="athar-cloud-account-dot athar-guest-dot"></span> وضع الزائرة — بطاقاتكِ محفوظة على هذا الجهاز</span><a class="athar-guest-link" href="./">إنشاء حساب للمتابعة من أي جهاز</a><button type="button" class="athar-cloud-logout" data-guest-print="visit">طباعة الزيارة</button><button type="button" class="athar-cloud-logout" data-guest-print="community">طباعة المجتمع</button></div>';
     root.querySelectorAll('[data-guest-print]').forEach(function (button) {
       button.addEventListener('click', function () {
         if (button.getAttribute('data-guest-print') === 'community') {
