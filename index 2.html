@@ -2815,6 +2815,13 @@ body button,body input,body textarea,body select{font-family:Amiri,'Noto Naskh A
 .athar-auth-content{padding:38px 45px}.athar-auth-content h1{font-size:32px;margin:8px 0}.athar-auth-intro,.athar-auth-help,.athar-auth-content p{font-size:18px;line-height:1.7;color:#58778a}.athar-auth-kicker,.athar-auth-eyebrow{font-weight:700;color:#3283a2}.athar-auth-tabs{display:flex;gap:8px;padding:5px;background:#edf6fa;border-radius:12px;margin:18px 0}.athar-auth-tab{flex:1;background:transparent;border:0;padding:8px;border-radius:8px;color:#496d80;cursor:pointer}.athar-auth-tab.is-active{background:white;color:#12516e;box-shadow:0 2px 8px #174f7218}
 .athar-auth-form{display:flex;flex-direction:column;gap:8px}.athar-auth-label,.athar-auth-label-row{font-weight:bold;color:#214f68}.athar-auth-label-row{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px}.athar-auth-label--spaced{margin-top:8px}.athar-auth-form input{width:100%;box-sizing:border-box;min-height:49px;padding:10px 13px;border:1px solid #bcd7e3;border-radius:10px;background:#fcfeff;font-size:18px}.athar-auth-form input:focus{outline:3px solid #b7ddea}.athar-auth-text-button,.athar-auth-back{border:0;background:none;color:#1c6b91;text-decoration:underline;cursor:pointer}.athar-auth-submit{margin-top:15px;min-height:50px;padding:9px 18px;border:0;border-radius:10px;background:#176185;color:white;font-weight:bold;display:flex;justify-content:space-between;cursor:pointer}.athar-auth-submit:disabled{opacity:.6}.athar-auth-hint{font-size:15px!important;margin:0}.athar-auth-security{display:flex;gap:8px;align-items:center;color:#346b81;border-top:1px solid #deedf3;padding-top:14px;margin-top:14px}.athar-auth-message{display:none;padding:10px;border-radius:8px;margin:10px 0}.athar-auth-message.is-visible{display:block;background:#edf8fc}.athar-auth-message.is-error{background:#fff0ef;color:#9d3830}.athar-auth-message.is-success{background:#edf9f1;color:#246343}.athar-auth-caption{position:absolute;bottom:0;color:#6b8b9c}.athar-auth-mobile-brand{display:none}.athar-auth-loading{padding:35px 0}.athar-auth-spinner{display:inline-block;width:25px;height:25px;border:3px solid #d6eaf2;border-top-color:#167096;border-radius:50%;animation:athar-spin .8s linear infinite}@keyframes athar-spin{to{transform:rotate(360deg)}}
 .athar-cloud-account{position:sticky;top:0;z-index:99;display:flex;gap:15px;align-items:center;justify-content:center;background:#0c4258;color:white;padding:6px 12px}.athar-cloud-account button{padding:4px 14px;border:1px solid #b9dbe8;border-radius:8px;background:transparent;color:white;cursor:pointer}.athar-cloud-account-dot{display:inline-block;width:8px;height:8px;background:#80dfbb;border-radius:50%;margin-left:5px}
+.athar-guest-bar{background:#6b4a12;flex-wrap:wrap;gap:10px;font-size:14px}
+.athar-guest-bar .athar-guest-link{color:#fff;background:#8a611f;border:1px solid #e6c892;border-radius:8px;padding:4px 12px;text-decoration:none}
+.athar-guest-bar .athar-guest-dot{background:#ffd98a}
+.athar-auth-guest{width:100%;margin-top:10px;min-height:46px;border:1px dashed #6b93a6;border-radius:10px;background:#f4fbfe;color:#176185;font-weight:bold;cursor:pointer}
+.athar-auth-guest:hover{background:#e8f6fc}
+.athar-auth-guest-note{font-size:14px!important;color:#4c7486;margin:6px 0 0;text-align:center}
+.athar-auth-resend{display:block;margin:8px auto 0;font-size:14px}
 @media(max-width:650px){.athar-auth-screen{padding:12px}.athar-auth-card{display:block;min-height:0}.athar-auth-story{display:none}.athar-auth-content{padding:24px}.athar-auth-mobile-brand{display:flex;color:#176185}.athar-auth-content h1{font-size:28px}.athar-auth-caption{display:none}}
 .athar-cache-warning{padding:10px 16px;background:#fff5d9;color:#744f00;border-bottom:1px solid #e2c46f;font-size:17px;text-align:center}
 </style><style>
@@ -6572,6 +6579,13 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
 
   const PAGE_SIZE = 1000;
   const STORAGE_PREFIX = 'athar:account:';
+  const GUEST_ID = 'guest';
+  const GUEST_REV_KEY = 'athar:guest:revisions:v1';
+  const GUEST_COUNTER_KEY = 'athar:guest:revision-counter';
+  const guestMode = (function () {
+    try { return new URLSearchParams(window.location.search).get('guest') === '1' || window.__ATHAR_GUEST__ === true; }
+    catch (_) { return false; }
+  })();
   const versions = new Map();
   const cachedLists = new Map();
   const cacheFailures = new Set();
@@ -6619,6 +6633,7 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
   }
 
   function prefixFor(id) {
+    if (id === GUEST_ID) return 'athar:guest:';
     return STORAGE_PREFIX + escapeIdentity(id) + ':';
   }
 
@@ -6691,6 +6706,96 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
     return String(kind) + ':' + String(id);
   }
 
+  function guestKey(kind) {
+    if (kind === 'visit') return 'athar-visit-saved-v1';
+    if (kind === 'community') return 'professional-community-v1';
+    return null;
+  }
+  function guestRead(key) {
+    try { const value = JSON.parse(window.localStorage.getItem(prefixFor(GUEST_ID) + key) || '[]'); return Array.isArray(value) ? value : []; }
+    catch (_) { return []; }
+  }
+  function guestWrite(key, items) {
+    const text = JSON.stringify(items);
+    window.localStorage.setItem(prefixFor(GUEST_ID) + key, text);
+    cachedLists.set(prefixFor(GUEST_ID) + key, text);
+  }
+  function guestRevisions() {
+    try { const value = JSON.parse(window.localStorage.getItem(GUEST_REV_KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
+    catch (_) { return {}; }
+  }
+  function guestNextRevision() {
+    let number = Number(window.localStorage.getItem(GUEST_COUNTER_KEY) || '0');
+    number = Number.isSafeInteger(number) && number > 0 ? number + 1 : 1;
+    window.localStorage.setItem(GUEST_COUNTER_KEY, String(number));
+    return number;
+  }
+  function guestRememberRevision(kind, id, revision) {
+    const revisions = guestRevisions();
+    revisions[versionKey(kind, id)] = revision;
+    try { window.localStorage.setItem(GUEST_REV_KEY, JSON.stringify(revisions)); } catch (_) {}
+  }
+  function guestPutRecord(kind, record, expected) {
+    const key = guestKey(kind);
+    if (!key) throw new Error('نوع البطاقة غير معروف.');
+    if (!record || record.id === undefined || record.id === null || record.id === '') throw new Error('معرّف البطاقة غير صالح.');
+    const items = guestRead(key);
+    const index = items.findIndex(function (item) { return item && String(item.id) === String(record.id); });
+    const current = versions.has(versionKey(kind, record.id)) ? versions.get(versionKey(kind, record.id)) : null;
+    if (expected === null || expected === undefined) {
+      if (index >= 0) throw new Error('البطاقة موجودة بالفعل.');
+    } else if (current !== expected) {
+      throw new Error('تعارض في الإصدار؛ أعيدي تحميل الصفحة.');
+    }
+    const next = guestNextRevision();
+    guestRememberRevision(kind, record.id, next);
+    return next;
+  }
+  function guestRemoveRecord(kind, id, expected) {
+    const key = guestKey(kind);
+    if (!key) throw new Error('نوع البطاقة غير معروف.');
+    const items = guestRead(key);
+    const index = items.findIndex(function (item) { return item && String(item.id) === String(id); });
+    if (index < 0) throw new Error('لم تعد البطاقة موجودة.');
+    if (!versions.has(versionKey(kind, id)) || versions.get(versionKey(kind, id)) !== expected) throw new Error('تعارض في الإصدار؛ أعيدي تحميل الصفحة.');
+    const next = guestNextRevision();
+    guestRememberRevision(kind, id, next);
+    return next;
+  }
+  function initializeGuest() {
+    activeUserId = GUEST_ID;
+    lockedUserId = GUEST_ID;
+    versions.clear();
+    const revisions = guestRevisions();
+    ['visit', 'community'].forEach(function (kind) {
+      const key = guestKey(kind);
+      if (window.localStorage.getItem(prefixFor(GUEST_ID) + key) === null) window.localStorage.setItem(prefixFor(GUEST_ID) + key, '[]');
+      guestRead(key).forEach(function (record) {
+        if (record && record.id !== undefined && record.id !== null) {
+          const saved = Number(revisions[versionKey(kind, record.id)]);
+          versions.set(versionKey(kind, record.id), Number.isSafeInteger(saved) && saved > 0 ? saved : 1);
+        }
+      });
+    });
+    if (window.localStorage.getItem(prefixFor(GUEST_ID) + 'athar-signature-library-v1') === null) window.localStorage.setItem(prefixFor(GUEST_ID) + 'athar-signature-library-v1', '[]');
+    const accountSection = document.getElementById('athar-account');
+    if (accountSection) {
+      const heading = accountSection.querySelector('h2');
+      const paragraph = accountSection.querySelector('p');
+      if (heading) heading.textContent = 'وضع الزائرة';
+      if (paragraph) paragraph.textContent = 'أنتِ تستخدمين أثر الآن كزائرة بدون حساب: كل ما تعبّئينه يُحفظ على هذا الجهاز فقط، ويمكنكِ طباعته مباشرة. أنشئي حسابًا لتحفظي بطاقاتكِ سحابيًا وتفتحيها من أي جهاز.';
+    }
+    const rows = [];
+    ['visit', 'community'].forEach(function (kind) {
+      guestRead(guestKey(kind)).forEach(function (record) {
+        if (!record || record.id === undefined || record.id === null) return;
+        rows.push({ owner_id: GUEST_ID, kind: kind, card_id: record.id, payload: record, revision: versions.get(versionKey(kind, record.id)) || 1, deleted: false });
+      });
+    });
+    installGuestBar();
+    document.documentElement.classList.remove('athar-cloud-gated');
+    return { user: { id: GUEST_ID, email: null, guest: true }, rows: rows };
+  }
   function makeRoot() {
     if (root) return root;
     root = document.createElement('div');
@@ -6751,14 +6856,31 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
     const description = isSignup ? 'خطوة واحدة تفصلكِ عن مساحة تحفظ أثر تجربتكِ.' : isReset ? 'أدخلي بريدكِ وسنرسل رابطًا لإعادة تعيين كلمة المرور إن وُجد حساب مرتبط به.' : isRecovery ? 'اختاري كلمة مرور جديدة، ثم سجّلي الدخول بها.' : 'سجّلي الدخول لمتابعة بطاقاتكِ من حيث توقفتِ.';
     const tabs = !isReset && !isRecovery ? '<div class="athar-auth-tabs" role="group" aria-label="اختيار نوع الدخول"><button type="button" class="athar-auth-tab ' + (!isSignup ? 'is-active' : '') + '" data-mode="login" aria-pressed="' + (!isSignup) + '">تسجيل الدخول</button><button type="button" class="athar-auth-tab ' + (isSignup ? 'is-active' : '') + '" data-mode="signup" aria-pressed="' + isSignup + '">إنشاء حساب</button></div>' : '';
     const email = isRecovery ? '' : '<label class="athar-auth-label" for="athar-email">البريد الإلكتروني</label><input id="athar-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr" required>';
-    const password = isReset ? '' : '<div class="athar-auth-label-row"><label class="athar-auth-label" for="athar-password">' + (isRecovery ? 'كلمة المرور الجديدة' : 'كلمة المرور') + '</label>' + (!isSignup && !isRecovery ? '<button class="athar-auth-text-button" type="button" data-mode="reset">نسيتِ كلمة المرور؟</button>' : '') + '</div><input id="athar-password" name="password" type="password" autocomplete="' + (isSignup || isRecovery ? 'new-password' : 'current-password') + '" placeholder="••••••••" dir="ltr" required' + (isSignup || isRecovery ? ' minlength="10"' : '') + '>';
-    const confirmation = isSignup || isRecovery ? '<label class="athar-auth-label athar-auth-label--spaced" for="athar-confirm">تأكيد كلمة المرور</label><input id="athar-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="••••••••" dir="ltr" minlength="10" required><p class="athar-auth-hint">اختاري كلمة مرور آمنة من 10 أحرف على الأقل؛ قد يتطلب إعداد المنصة شروطًا إضافية.</p>' : '';
+    const password = isReset ? '' : '<div class="athar-auth-label-row"><label class="athar-auth-label" for="athar-password">' + (isRecovery ? 'كلمة المرور الجديدة' : 'كلمة المرور') + '</label>' + (!isSignup && !isRecovery ? '<button class="athar-auth-text-button" type="button" data-mode="reset">نسيتِ كلمة المرور؟</button>' : '') + '</div><input id="athar-password" name="password" type="password" autocomplete="' + (isSignup || isRecovery ? 'new-password' : 'current-password') + '" placeholder="••••••••" dir="ltr" required' + (isSignup || isRecovery ? ' minlength="8"' : '') + '>';
+    const confirmation = isSignup || isRecovery ? '<label class="athar-auth-label athar-auth-label--spaced" for="athar-confirm">تأكيد كلمة المرور</label><input id="athar-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="••••••••" dir="ltr" minlength="8" required><p class="athar-auth-hint">اختاري كلمة مرور من 8 أحرف على الأقل، ويُفضّل أن تجمع بين حروف وأرقام.</p>' : '';
     const action = isSignup ? 'إنشاء الحساب' : isReset ? 'إرسال رابط الاستعادة' : isRecovery ? 'حفظ كلمة المرور' : 'دخول إلى أثر';
-    shell('<div class="athar-auth-mobile-brand">' + mark + '<strong>أثر</strong></div><span class="athar-auth-kicker">مساحتكِ المهنية، بكل أمان</span><h1 id="athar-auth-title">' + title + '</h1><p class="athar-auth-intro">' + description + '</p>' + tabs + '<div class="athar-auth-message" data-athar-message role="status" aria-live="polite"></div><form class="athar-auth-form" novalidate>' + email + password + confirmation + '<button class="athar-auth-submit" type="submit">' + action + '<span aria-hidden="true">←</span></button></form>' + (isReset ? '<p class="athar-auth-help">افتحي الرابط في رسالة البريد، وأنشئي كلمة مرور جديدة. تحققي من البريد غير الهام إذا لم تصلكِ الرسالة.</p><button class="athar-auth-back" type="button" data-mode="login">العودة إلى تسجيل الدخول</button>' : isSignup ? '<p class="athar-auth-help">إذا كان تأكيد البريد مطلوبًا، افتحي رسالة التأكيد أولًا ثم عودي لتسجيل الدخول.</p>' : isRecovery ? '<p class="athar-auth-help">لا تشاركي كلمة المرور أو رابط الاستعادة مع أي شخص.</p>' : '<p class="athar-auth-help">بيانات بطاقاتكِ مرتبطة بحسابكِ، ولا تُستورد مسودات الموقع السابقة تلقائيًا.</p>') + '<div class="athar-auth-security">' + shield + '<span>دخول آمن إلى حسابكِ الخاص</span></div>');
+    const guestButton = isRecovery ? '' : '<button class="athar-auth-guest" type="button" data-guest>الدخول كزائرة بدون حساب <span aria-hidden="true">←</span></button><p class="athar-auth-guest-note">تعبئة البطاقات وحفظها على هذا الجهاز وطباعتها متاحة فورًا بدون تسجيل.</p>';
+    const resendButton = (!isSignup && !isReset && !isRecovery) ? '<button class="athar-auth-back athar-auth-resend" type="button" data-resend>لم تصلكِ رسالة التأكيد؟ أعيدي إرسالها</button>' : '';
+    shell('<div class="athar-auth-mobile-brand">' + mark + '<strong>أثر</strong></div><span class="athar-auth-kicker">مساحتكِ المهنية، بكل أمان</span><h1 id="athar-auth-title">' + title + '</h1><p class="athar-auth-intro">' + description + '</p>' + tabs + '<div class="athar-auth-message" data-athar-message role="status" aria-live="polite"></div><form class="athar-auth-form" novalidate>' + email + password + confirmation + '<button class="athar-auth-submit" type="submit">' + action + '<span aria-hidden="true">←</span></button></form>' + guestButton + (isReset ? '<p class="athar-auth-help">افتحي الرابط في رسالة البريد، وأنشئي كلمة مرور جديدة. تحققي من البريد غير الهام إذا لم تصلكِ الرسالة.</p><button class="athar-auth-back" type="button" data-mode="login">العودة إلى تسجيل الدخول</button>' : isSignup ? '<p class="athar-auth-help">إذا كان تأكيد البريد مطلوبًا، افتحي رسالة التأكيد أولًا ثم عودي لتسجيل الدخول.</p>' : isRecovery ? '<p class="athar-auth-help">لا تشاركي كلمة المرور أو رابط الاستعادة مع أي شخص.</p>' : '<p class="athar-auth-help">بيانات بطاقاتكِ مرتبطة بحسابكِ، ولا تُستورد مسودات الموقع السابقة تلقائيًا.</p>') + resendButton + '<div class="athar-auth-security">' + shield + '<span>دخول آمن إلى حسابكِ الخاص</span></div>');
     const form = root.querySelector('form');
     const emailInput = form.elements.email;
     if (emailInput && prefill) emailInput.value = prefill;
     message(note, noteType);
+    const guestButtonEl = root.querySelector('[data-guest]');
+    if (guestButtonEl) guestButtonEl.addEventListener('click', function () { window.location.href = callbackUrl() + '?guest=1'; });
+    const resendButtonEl = root.querySelector('[data-resend]');
+    if (resendButtonEl) resendButtonEl.addEventListener('click', async function () {
+      const email = emailInput ? emailInput.value.trim() : '';
+      if (!email) { message('اكتبي بريدكِ الإلكتروني أولًا ثم اضغطي إعادة الإرسال.', 'error'); if (emailInput) emailInput.focus(); return; }
+      resendButtonEl.disabled = true;
+      message('جارٍ إرسال رسالة تأكيد جديدة…', 'info');
+      try {
+        const result = await client.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: callbackUrl() } });
+        if (result.error) throw result.error;
+        message('أُرسلت رسالة تأكيد جديدة إلى بريدكِ. افتحيها من صندوق الوارد أو البريد غير الهام ثم سجّلي الدخول.', 'success');
+      } catch (error) { message(formatAuthError(error), 'error'); }
+      finally { resendButtonEl.disabled = false; }
+    });
     root.querySelectorAll('[data-mode]').forEach(function (button) {
       button.addEventListener('click', function () {
         loginNotice = '';
@@ -6924,10 +7046,26 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
     });
   }
 
+  function installGuestBar() {
+    makeRoot().innerHTML = '<div class="athar-cloud-account athar-guest-bar"><span class="athar-cloud-account-label"><span class="athar-cloud-account-dot athar-guest-dot"></span> وضع الزائرة — بطاقاتكِ محفوظة على هذا الجهاز</span><a class="athar-guest-link" href="./">إنشاء حساب لحفظها سحابيًا</a><button type="button" class="athar-cloud-logout" data-guest-print="visit">طباعة الزيارة</button><button type="button" class="athar-cloud-logout" data-guest-print="community">طباعة المجتمع</button></div>';
+    root.querySelectorAll('[data-guest-print]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (button.getAttribute('data-guest-print') === 'community') {
+          const community = document.getElementById('pm-print');
+          if (community) { community.click(); return; }
+        }
+        if (window.AtharVisit && typeof window.AtharVisit.preview === 'function') { window.AtharVisit.preview(); return; }
+        const target = document.querySelector('[data-print]');
+        if (target) target.click(); else window.print();
+      });
+    });
+  }
+
   async function initialize() {
     if (initializePromise) return initializePromise;
     initializePromise = (async function () {
       await domReady();
+      if (guestMode) return initializeGuest();
       showLoading();
       const config = window.ATHAR_CONFIG;
       if (!config || typeof config.url !== 'string' || !config.url || typeof config.key !== 'string' || !config.key || typeof window.createSupabaseClient !== 'function') {
@@ -7008,6 +7146,10 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
 
   async function requireVerifiedIdentity() {
     const id = activeUserId;
+    if (guestMode) {
+      if (!id) throw new Error('التخزين غير متاح قبل تهيئة وضع الزائرة.');
+      return id;
+    }
     if (!client || !id || reloading) throw new Error('يجب تسجيل الدخول والتحقق من الحساب أولًا.');
     const user = await verifiedUser();
     if (reloading || !activeUserId) throw new Error('تغيّرت الجلسة. أعيدي تحميل الصفحة.');
@@ -7058,6 +7200,10 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
 
   async function saveSignatures(records) {
     if (!Array.isArray(records) || signaturePending) throw new Error('انتظري انتهاء حفظ التوقيع أو أعيدي المحاولة.');
+    if (guestMode) {
+      accountStorage.setItem('athar-signature-library-v1', JSON.stringify(records));
+      return true;
+    }
     signaturePending = true;
     try {
       const id = await requireVerifiedIdentity();
@@ -7076,10 +7222,18 @@ ${_}`}var O=class extends Error{constructor({message:e,code:t,cause:s,name:n}){v
     versionKey: versionKey,
     put: function (kind, record, expectedVersion) {
       if (!record || typeof record !== 'object' || Array.isArray(record)) return Promise.reject(new Error('بيانات البطاقة غير صالحة.'));
+      if (guestMode) {
+        try { return Promise.resolve(guestPutRecord(kind, record, expectedVersion)); }
+        catch (error) { return Promise.reject(error); }
+      }
       const id = record.card_id != null ? record.card_id : record.id;
       return mutate('athar_put_card', kind, id, record, expectedVersion);
     },
     remove: function (kind, id, expectedVersion) {
+      if (guestMode) {
+        try { return Promise.resolve(guestRemoveRecord(kind, id, expectedVersion)); }
+        catch (error) { return Promise.reject(error); }
+      }
       return mutate('athar_delete_card', kind, id, null, expectedVersion);
     },
     saveSignatures: saveSignatures,
